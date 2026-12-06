@@ -1,5 +1,10 @@
 # SolYield Lab — Solana LP Position Planner & Real-History IL Simulator
 
+- **Live Public Demo**: https://baesy2.github.io/solyield-lab/
+- **GitHub Repository**: https://github.com/BAESY2/solyield-lab
+
+![SolYield Lab Live UI](demo-screenshot.png)
+
 Built for **CoinGecko × Superteam Long Tail Hackathon — Trading & Financial Markets Track** (`$3,000` 1st / `$2,000` 2nd / `$1,250` 3rd USDC, Deadline Dec 15 · Results Dec 22, 2026).
 
 - **Track URL**: https://superteam.fun/earn/listing/long-tail-trading-and-financial-markets-with-coingecko-data/

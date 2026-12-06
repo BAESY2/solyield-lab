@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SolYield Lab — Solana LP Position Planner & IL vs Fee Simulator</title>
+  <style>
+    :root { --bg:#090d14; --card:#111827; --card2:#162033; --border:#25324c; --text:#e8eef8; --muted:#91a4c4; --green:#10b981; --red:#ef4444; --amber:#f59e0b; --purple:#8b5cf6; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at 15% 0%, #1b1535 0%, var(--bg) 42%); color:var(--text); min-height:100vh; }
+    .wrap { max-width:1140px; margin:0 auto; padding:24px 18px 64px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#10b981,#3b82f6); display:grid; place-items:center; font-weight:800; color:#04110b; }
+    h1 { margin:0; font-size:20px; }
+    .sub { font-size:13px; color:var(--muted); margin-top:2px; }
+    .btn { background:linear-gradient(135deg,var(--purple),#4f46e5); color:#fff; border:0; border-radius:10px; padding:10px 15px; font-weight:600; font-size:13px; cursor:pointer; text-decoration:none; }
+    .btn-green { background:linear-gradient(135deg,#059669,#10b981); color:#04150e; }
+    .btn-ghost { background:var(--card2); border:1px solid var(--border); color:var(--text); }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:18px; }
+    .controls { display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:10px; align-items:end; }
+    @media (max-width:860px){ .controls { grid-template-columns:1fr 1fr; } }
+    label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:6px; }
+    input, select { width:100%; background:#0b111d; border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px; font-size:13px; }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; font-size:12px; color:var(--muted); }
+    .chip { background:var(--card2); border:1px solid var(--border); color:var(--text); border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; }
+    .chip:hover { border-color:var(--green); color:var(--green); }
+    .status { font-size:13px; color:var(--green); margin-top:10px; }
+    .err { color:var(--red); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); }
+    th { font-size:11px; text-transform:uppercase; color:var(--muted); }
+    tr.pool-row { cursor:pointer; }
+    tr.pool-row:hover, tr.pool-row.active { background:rgba(16,185,129,.08); }
+    .pos { color:#34d399; font-weight:700; }
+    .neg { color:#f87171; font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-bottom:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:15px; }
+    .val { font-size:20px; font-weight:800; margin-top:4px; }
+    .small { font-size:12px; color:var(--muted); margin-top:4px; }
+    .risk-list { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
+    .risk-list li { background:rgba(245,158,11,.1); border-left:4px solid var(--amber); padding:10px 12px; border-radius:8px; font-size:13px; }
+    .risk-list li.ok { background:rgba(16,185,129,.1); border-left-color:var(--green); }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--card2); border:1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">SY</div>
+        <div>
+          <h1>SolYield Lab — Solana LP Position Planner</h1>
+          <div class="sub">Real-History Fee Income vs Impermanent Loss across Raydium, Orca &amp; Meteora · CoinGecko Onchain API</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btnWallet" class="btn">Connect Phantom Wallet</button>
+        <a class="btn btn-ghost" href="https://github.com/BAESY2/solyield-lab" target="_blank">GitHub Repo</a>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="controls">
+        <div><label>Solana Token Mint</label><input id="mint" value="So11111111111111111111111111111111111111112" /></div>
+        <div><label>Deposit Size (USD)</label><input id="deposit" type="number" value="10000" min="100" step="500" /></div>
+        <div><label>CLMM Range Width</label><select id="range"><option value="full">Full Range (Constant Product)</option><option value="25">±25% Wide CLMM</option><option value="15" selected>±15% Balanced CLMM</option><option value="8">±8% Tight CLMM</option><option value="5">±5% Ultra-Tight</option></select></div>
+        <div><label>Horizon (Days)</label><input id="days" type="number" value="30" min="1" max="365" /></div>
+        <button id="btnRun" class="btn btn-green">Simulate Pools</button>
+      </div>
+      <div class="chips">
+        <span>Presets:</span>
+        <button class="chip" data-mint="So11111111111111111111111111111111111111112">SOL (WSOL)</button>
+        <button class="chip" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+        <button class="chip" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+        <button class="chip" data-mint="4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R">RAY</button>
+      </div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section class="panel">
+      <label>Cross-DEX Pool Comparison (Click any pool row to inspect full 30-day backtest &amp; IL stress table)</label>
+      <table><thead><tr><th>Pool</th><th>DEX</th><th>Fee Tier</th><th>TVL</th><th>24h Volume</th><th>Est. Fee APR</th><th>Est. Fees</th><th>Hist. IL</th><th>Net vs HODL</th><th>Source</th></tr></thead><tbody id="poolTable"><tr><td colspan="10">Loading live Solana pools...</td></tr></tbody></table>
+    </section>
+
+    <section id="detailArea" style="display:none;">
+      <div class="grid">
+        <div class="card"><label>Selected Pool</label><div id="dPool" class="val" style="font-size:17px;">-</div><div id="dMeta" class="small">-</div></div>
+        <div class="card"><label>Projected Fee Income</label><div id="dFees" class="val pos">-</div><div id="dApr" class="small">-</div></div>
+        <div class="card"><label>Historical Impermanent Loss</label><div id="dIl" class="val neg">-</div><div id="dMove" class="small">-</div></div>
+        <div class="card"><label>Net LP vs 50/50 HODL</label><div id="dNet" class="val">-</div><div id="dTime" class="small">-</div></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1.3fr 1fr;">
+        <div class="panel" style="margin:0;"><label>Price-Move Stress Test (Net LP Advantage vs HODL across -50% to +100%)</label><table><thead><tr><th>Price Move</th><th>In Range?</th><th>Est. Fees</th><th>IL ($)</th><th>Net vs HODL</th></tr></thead><tbody id="stressRows"></tbody></table></div>
+        <div class="panel" style="margin:0;"><label>Transparent Risk Diagnostics</label><ul id="riskList" class="risk-list"></ul><div id="volStats" class="small" style="margin-top:14px;"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const GECKO = "https://api.geckoterminal.com/api/v2";
+    const DEX_FEE = { "raydium-clmm": 25, raydium: 25, orca: 4, meteora: 20, "meteora-dlmm": 20, pumpswap: 25 };
+    const $ = (id) => document.getElementById(id);
+    const fmtUsd = (n) => {
+      if (n == null || !Number.isFinite(n)) return "N/A";
+      const s = n < 0 ? "-" : ""; const a = Math.abs(n);
+      if (a >= 1e9) return s + "$" + (a / 1e9).toFixed(2) + "B";
+      if (a >= 1e6) return s + "$" + (a / 1e6).toFixed(2) + "M";
+      if (a >= 1e3) return s + "$" + (a / 1e3).toFixed(1) + "K";
+      return s + "$" + a.toFixed(2);
+    };
+    const cpIL = (k) => (k > 0 ? (2 * Math.sqrt(k)) / (1 + k) - 1 : 0);
+    const parseFee = (name, dex) => { const m = String(name || "").match(/(\d+(?:\.\d+)?)\s*%/); return m ? Math.round(Number(m[1]) * 100) : (DEX_FEE[String(dex || "").toLowerCase()] ?? 25); };
+
+    function simulate({ depositUsd, poolTvlUsd, avgDailyVol, feeBps, candles, rangePct, horizonDays }) {
+      const sorted = [...candles].sort((a, b) => a[0] - b[0]);
+      const daysObs = sorted.length;
+      let mult = 1, lo = 0, hi = Infinity;
+      if (rangePct != null && rangePct > 0 && rangePct < 99) { lo = 1 - rangePct / 100; hi = 1 + rangePct / 100; mult = Math.min(18, 1 / Math.max(0.05, 1 - Math.sqrt(lo))); }
+      let entry = 1, end = 1, inDays = daysObs, maxDD = 0, volSum = 0; const rets = [];
+      if (daysObs > 0) {
+        entry = Number(sorted[0][1] || sorted[0][4] || 1); end = Number(sorted[daysObs - 1][4] || entry); inDays = 0; let peak = entry;
+        for (let i = 0; i < daysObs; i++) {
+          const c = Number(sorted[i][4]), v = Number(sorted[i][5] || 0); volSum += v;
+          if (c > peak) peak = c; const dd = peak > 0 ? ((peak - c) / peak) * 100 : 0; if (dd > maxDD) maxDD = dd;
+          if (i > 0 && sorted[i - 1][4] > 0) rets.push(Math.log(c / Number(sorted[i - 1][4])));
+          const ratio = c / entry; if (ratio >= lo && ratio <= hi) inDays++;
+        }
+      }
+      const tir = daysObs > 0 ? (inDays / daysObs) * 100 : 100;
+      const effVol = daysObs >= 3 && volSum > 0 ? volSum / daysObs : avgDailyVol;
+      const share = Math.min(1, (depositUsd / (poolTvlUsd + depositUsd)) * mult);
+      const dailyFees = effVol * (feeBps / 10000) * share * (tir / 100);
+      const projFees = dailyFees * horizonDays;
+      const apr = (dailyFees * 365 * 100) / depositUsd;
+      const k = entry > 0 ? end / entry : 1;
+      const ilDec = rangePct != null ? Math.max(-0.5, cpIL(k) * Math.min(mult, 4.5)) : cpIL(k);
+      const ilUsd = depositUsd * ilDec;
+      const hodl = depositUsd * (0.5 + 0.5 * k);
+      const lpFinal = hodl + ilUsd + projFees;
+      let annVol = null;
+      if (rets.length >= 2) { const mean = rets.reduce((a, b) => a + b, 0) / rets.length; annVol = Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1)) * Math.sqrt(365) * 100; }
+      const scenarios = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2].map((r) => {
+        const d = rangePct != null ? Math.max(-0.5, cpIL(r) * Math.min(mult, 4.5)) : cpIL(r);
+        const inB = r >= lo && r <= hi; const f = inB ? projFees : projFees * 0.45; const il$ = depositUsd * d;
+        return { move: Math.round((r - 1) * 100), inB, f, il$, ilPct: d * 100, net: f + il$ };
+      });
+      const notes = [];
+      if (tir < 60 && rangePct != null) notes.push(`Tight ±${rangePct}% range was out-of-range ${(100 - tir).toFixed(0)}% of observed days (zero fees earned while out of range).`);
+      if (projFees + ilUsd < 0) notes.push(`Over this window, Impermanent Loss (${fmtUsd(Math.abs(ilUsd))}) exceeded estimated LP fees (${fmtUsd(projFees)}).`);
+      if (annVol != null && annVol > 90) notes.push(`High realized volatility (${annVol.toFixed(0)}% annualized) increases rebalancing / IL drag.`);
+      return { daysObs, mult, tir, apr, dailyFees, projFees, ilUsd, ilPct: ilDec * 100, hodl, lpFinal, net: projFees + ilUsd, priceChg: (k - 1) * 100, maxDD, annVol, turnover: effVol / poolTvlUsd, breakeven: dailyFees > 0 && ilUsd < 0 ? Math.abs(ilUsd) / dailyFees : 0, scenarios, notes };
+    }
+
+    let currentPools = [];
+
+    async function runSim() {
+      const mint = $("mint").value.trim(), depositUsd = Number($("deposit").value || 10000);
+      const rVal = $("range").value, rangePct = rVal === "full" ? null : Number(rVal), horizonDays = Number($("days").value || 30);
+      $("status").className = "status"; $("status").textContent = "Fetching live Raydium / Orca / Meteora pools + 30-day OHLCV from CoinGecko...";
+      try {
+        let raw = [], src = "CoinGecko GeckoTerminal Solana API";
+        const pr = await fetch(`${GECKO}/networks/solana/tokens/${mint}/pools?page=1`);
+        if (pr.ok) { raw = (await pr.json()).data || []; }
+        else {
+          const ds = await fetch(`https://api.dexscreener.com/token-pairs/v1/solana/${mint}`).then((r) => r.json());
+          src = "DexScreener Live Solana Fallback";
+          raw = (Array.isArray(ds) ? ds : []).map((p) => ({ attributes: { address: p.pairAddress, name: `${p.baseToken?.symbol}/${p.quoteToken?.symbol}`, reserve_in_usd: p.liquidity?.usd || 0, volume_usd: { h24: p.volume?.h24 || 0 } }, relationships: { dex: { data: { id: p.dexId } } } }));
+        }
+        const cands = raw.map((p) => {
+          const a = p.attributes || {}, dex = p.relationships?.dex?.data?.id || "dex", tvl = Number(a.reserve_in_usd || 0), vol = Number(a.volume_usd?.h24 || 0);
+          return { address: a.address, name: a.name, dex, tvl, vol, feeBps: parseFee(a.name, dex), spoof: tvl > 300e6 && vol / Math.max(1, tvl) < 0.02 };
+        }).filter((p) => p.tvl >= 10000 && p.vol > 0).sort((a, b) => (a.spoof !== b.spoof ? (a.spoof ? 1 : -1) : b.vol - a.vol)).slice(0, 3);
+
+        currentPools = [];
+        for (const p of cands) {
+          let candles = [];
+          try { const o = await fetch(`${GECKO}/networks/solana/pools/${p.address}/ohlcv/day?aggregate=1&limit=30`); if (o.ok) candles = (await o.json())?.data?.attributes?.ohlcv_list || []; } catch {}
+          currentPools.push({ ...p, sim: simulate({ depositUsd, poolTvlUsd: p.tvl, avgDailyVol: p.vol, feeBps: p.feeBps, candles, rangePct, horizonDays }) });
+        }
+
+        const tb = $("poolTable"); tb.innerHTML = "";
+        currentPools.forEach((p, idx) => {
+          const m = p.sim; const tr = document.createElement("tr"); tr.className = "pool-row";
+          tr.innerHTML = `<td><strong>${p.name}</strong></td><td><span class="badge">${p.dex}</span></td><td>${(p.feeBps / 100).toFixed(2)}%</td><td>${fmtUsd(p.tvl)}</td><td>${fmtUsd(p.vol)}</td><td>${m.apr.toFixed(1)}%</td><td class="pos">+${fmtUsd(m.projFees)}</td><td class="neg">${fmtUsd(m.ilUsd)} (${m.ilPct.toFixed(2)}%)</td><td class="${m.net >= 0 ? "pos" : "neg"}">${m.net >= 0 ? "+" : ""}${fmtUsd(m.net)}</td><td><a href="https://www.geckoterminal.com/solana/pools/${p.address}" target="_blank" style="color:#60a5fa;">Gecko</a></td>`;
+          tr.onclick = () => selectPool(idx); tb.appendChild(tr);
+        });
+        if (currentPools.length) selectPool(0);
+        $("status").textContent = `Simulated ${currentPools.length} pools live at ${new Date().toLocaleTimeString()} (${src})`;
+      } catch (e) { $("status").className = "status err"; $("status").textContent = "Error: " + e.message; }
+    }
+
+    function selectPool(idx) {
+      document.querySelectorAll("tr.pool-row").forEach((r, i) => r.classList.toggle("active", i === idx));
+      const p = currentPools[idx]; if (!p) return; const m = p.sim; $("detailArea").style.display = "block";
+      $("dPool").textContent = `${p.name} (${p.dex})`;
+      $("dMeta").textContent = `Fee tier: ${(p.feeBps / 100).toFixed(2)}% · Concentration: ${m.mult.toFixed(2)}x · Observed ${m.daysObs}d OHLCV`;
+      $("dFees").textContent = "+" + fmtUsd(m.projFees); $("dApr").textContent = `Est. APR: ${m.apr.toFixed(1)}% (${fmtUsd(m.dailyFees)}/day)`;
+      $("dIl").textContent = `${fmtUsd(m.ilUsd)} (${m.ilPct.toFixed(2)}%)`; $("dMove").textContent = `Observed move: ${m.priceChg >= 0 ? "+" : ""}${m.priceChg.toFixed(1)}% · Max DD: ${m.maxDD.toFixed(1)}%`;
+      $("dNet").className = "val " + (m.net >= 0 ? "pos" : "neg"); $("dNet").textContent = (m.net >= 0 ? "+" : "") + fmtUsd(m.net);
+      $("dTime").textContent = `Time in range: ${m.tir.toFixed(0)}% · Final LP: ${fmtUsd(m.lpFinal)} vs HODL ${fmtUsd(m.hodl)}`;
+      const sb = $("stressRows"); sb.innerHTML = "";
+      for (const sc of m.scenarios) { const tr = document.createElement("tr"); tr.innerHTML = `<td><strong>${sc.move >= 0 ? "+" : ""}${sc.move}%</strong></td><td>${sc.inB ? "✅ Yes" : "⚠️ Out"}</td><td class="pos">+${fmtUsd(sc.f)}</td><td class="neg">${fmtUsd(sc.il$)} (${sc.ilPct.toFixed(1)}%)</td><td class="${sc.net >= 0 ? "pos" : "neg"}">${sc.net >= 0 ? "+" : ""}${fmtUsd(sc.net)}</td>`; sb.appendChild(tr); }
+      const rl = $("riskList"); rl.innerHTML = "";
+      if (!m.notes.length) { const li = document.createElement("li"); li.className = "ok"; li.textContent = "Historical fee income outweighed Impermanent Loss with strong in-range utilization."; rl.appendChild(li); }
+      else for (const n of m.notes) { const li = document.createElement("li"); li.textContent = n; rl.appendChild(li); }
+      $("volStats").textContent = `Realized Volatility: ${m.annVol != null ? m.annVol.toFixed(1) + "% annualized" : "N/A"} · Capital Turnover: ${(m.turnover * 100).toFixed(1)}%/day · IL Breakeven: ${m.breakeven.toFixed(1)} days`;
+    }
+
+    $("btnWallet").onclick = async () => { const prov = window.solana || window.phantom?.solana; if (!prov) return alert("Install Phantom Wallet"); const r = await prov.connect(); const a = r.publicKey.toString(); $("btnWallet").textContent = a.slice(0, 4) + "..." + a.slice(-4); };
+    $("btnRun").onclick = runSim;
+    document.querySelectorAll(".chip[data-mint]").forEach((c) => { c.onclick = () => { $("mint").value = c.dataset.mint; runSim(); }; });
+    runSim();
+  </script>
+</body>
+</html>
