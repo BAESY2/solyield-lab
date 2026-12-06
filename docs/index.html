@@ -160,9 +160,11 @@
       $("status").className = "status"; $("status").textContent = "Fetching live Raydium / Orca / Meteora pools + 30-day OHLCV from CoinGecko...";
       try {
         let raw = [], src = "CoinGecko GeckoTerminal Solana API";
-        const pr = await fetch(`${GECKO}/networks/solana/tokens/${mint}/pools?page=1`);
-        if (pr.ok) { raw = (await pr.json()).data || []; }
-        else {
+        try {
+          const pr = await fetch(`${GECKO}/networks/solana/tokens/${mint}/pools?page=1`);
+          if (pr.ok) { raw = (await pr.json()).data || []; }
+        } catch {}
+        if (!raw.length) {
           const ds = await fetch(`https://api.dexscreener.com/token-pairs/v1/solana/${mint}`).then((r) => r.json());
           src = "DexScreener Live Solana Fallback";
           raw = (Array.isArray(ds) ? ds : []).map((p) => ({ attributes: { address: p.pairAddress, name: `${p.baseToken?.symbol}/${p.quoteToken?.symbol}`, reserve_in_usd: p.liquidity?.usd || 0, volume_usd: { h24: p.volume?.h24 || 0 } }, relationships: { dex: { data: { id: p.dexId } } } }));
