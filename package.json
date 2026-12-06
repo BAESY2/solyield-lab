@@ -1,0 +1,13 @@
+{
+  "name": "sol-lp-planner",
+  "version": "1.0.0",
+  "description": "SolYield Lab: Solana LP Position Planner & Historical Fee Income vs Impermanent Loss Simulator across Raydium, Orca & Meteora powered by CoinGecko Onchain API",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/lp.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
