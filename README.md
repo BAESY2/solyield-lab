@@ -20,3 +20,6 @@ Built for **CoinGecko × Superteam Long Tail Hackathon — Trading & Financial M
 npm test   # 5/5 automated unit + live CoinGecko Solana OHLCV integration tests
 npm start  # http://localhost:3081
 ```
+
+---
+**More from the author:** [ZEC Route — non-custodial Zcash swaps](https://zecroute.com) · [ZecPocket — non-custodial ZEC wallet](https://zecpocket.com)
